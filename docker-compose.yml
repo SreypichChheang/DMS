@@ -1,0 +1,113 @@
+version: "3.8"
+services: 
+
+    #===================================>> Database
+    postgres: 
+        image: postgres:16
+        container_name: loms-db-v1
+        restart: unless-stopped
+        tty: true
+        ports:
+            - "8701:5432"
+        environment:
+            POSTGRES_USER: postgres
+            POSTGRES_PASSWORD: pw@2024
+            POSTGRES_DB: loms_db
+        volumes:
+            - ./db:/var/lib/postgresql/data
+        networks:
+            - loms
+     # ===============================>> pgAdmin
+    db-tool:
+        image: dpage/pgadmin4
+        container_name: loms-pgadmin-v1
+        restart: always
+        ports:
+            - "8702:80"
+        environment:
+            PGADMIN_DEFAULT_EMAIL: postgres@camcyber.com
+            PGADMIN_DEFAULT_PASSWORD: pw@2024
+        volumes:
+            - ./pgadmin:/var/lib/pgadmin
+        networks:
+            - loms
+    #==============================================>> API
+    api: 
+        container_name: loms-api-v1
+        restart: unless-stopped
+        # tty: 'true'
+        build: 
+            context: ./api/.
+            dockerfile: Dockerfile
+        # command: npm run start:dev
+        ports:
+            - "8703:1000"
+        environment: 
+            APP: loms
+            PORT: 1000
+            #==========================>> DB Config
+            #==========================>> Local
+            DB_CONNECTION: postgres
+            DB_HOST: postgres
+            DB_PORT: 5432
+            DB_USERNAME: postgres
+            DB_PASSWORD: pw@2024
+            DB_DATABASE: loms_db
+
+            #==========================>> JWT
+            JWT_SECRET: 'havsbdbfhvahksdblfjbh'
+            JWT_EXPIRES: '1w'
+
+            #==========================>> File
+            FILE_BASE_URL:    https://file-v4-api.uat.camcyber.com
+            FILE_KEY     :    c21zOmtjZUAyMDI0
+            FILE_USERNAME:    sms
+            FILE_PASSWORD:    kce@2024
+
+            JS_BASE_URL     : https://mme-jsreport.uat.camcyber.com
+            JS_USERNAME     : admin
+            JS_PASSWORD     : mme@2024
+            JS_TEMPLATE     : /MME_report_documents/main
+
+
+            TELEGRAM_BOT_TOKEN    : 6488571909:AAF2wZ7vSziMrU_RXB5mxuFhuXRq0u--Dcc
+            TELEGRAM_CHAT_ID      : -1002461989209
+            SYSTEM_NAME           : LOMS
+            TELEGRAM_CHAT_LOGS_ID : -1002461989209
+            ENVIRONMENT           : DEV
+
+        volumes:
+            - ./api/src:/myapp/src
+        networks: 
+            - loms
+
+    #==============================================>> WEB
+    web: 
+        container_name: loms-web-v1
+        build:
+            context: ./web/.
+            dockerfile: Dockerfile
+            args:
+                - API_BASE_URL=http://localhost:8703/api
+                - FILE_BASE_URL=https://file-v4-api.uat.camcyber.com/
+        ports:
+            - "8704:80"
+        networks: 
+            - loms
+    #==============================================>> Verify
+    verify:
+        container_name: loms-verify
+        build:
+            context: ./verify/.
+            dockerfile: DockerfileProd
+        environment:
+            API_URL: https://loms-api.mme.gov.kh
+            API_KEY : https://loms-api.mme.gov.kh
+        ports:
+            - "8705:3000"
+        networks:
+            - loms
+        command: ["node", ".output/server/index.mjs"]
+networks: 
+    loms:
+      driver: bridge
